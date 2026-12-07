@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sistema Solare 3D (Mobile Ready)</title>
+    <style>
+        /* CSS Reset e impostazioni base */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            /* 100dvh gestisce meglio la barra del browser su mobile */
+            height: 100dvh; 
+            overflow: hidden; /* Nasconde la scrollbar del body */
+            background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+            touch-action: none; /* Fondamentale per mobile: disabilita lo scroll/touch actions di default */
+        }
+
+        /* Il canvas occupa tutto lo schermo */
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none; /* Evita che il browser interpreti il touch come scroll */
+        }
+
+        /* Pannello di controllo laterale */
+        #controls {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%; /* Su mobile occupa tutta la larghezza in basso o in alto */
+            background: rgba(0, 0, 0, 0.85);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+            transition: transform 0.3s ease-in-out;
+            border-bottom: 1px solid #333;
+        }
+
+        /* Su schermi grandi, lo posizioniamo a sinistra */
+        @media (min-width: 768px) {
+            #controls {
+                width: 300px;
+                height: 100%;
+                border-right: 1px solid #333;
+                border-bottom: none;
+                overflow-y: auto;
+            }
+        }
+
+        /* Stile per i controlli individuali */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            font-size: 0.9rem;
+        }
+
+        .control-group label {
+            margin-bottom: 5px;
+            color: #ccc;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #007bff; /* Colore moderno per gli slider */
+        }
+
+        h2 {
+            font-size: 1.2rem;
+            text-align: center;
+            color: #ffcc00;
+            margin-bottom: 5px;
+        }
+
+        /* Stili per le etichette dei pianeti (se le disegniamo nel canvas) */
+        .planet-label {
+            position: absolute;
+            color: white;
+            font-size: 12px;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+
+    <div id="controls">
+        <h2>Metriche del Sistema Solare</h2>
+        <div class="control-group">
+            <label for="sunMass">Massa Sole: <span id="sunMassVal">1.0</span></label>
+            <input type="range" id="sunMass" min="0.1" max="5.0" step="0.1" value="1.0">
+        </div>
+        <div class="control-group">
+            <label for="simSpeed">Velocità Simulazione: <span id="simSpeedVal">1.0</span>x</label>
+            <input type="range" id="simSpeed" min="0" max="5" step="0.1" value="1.0">
+        </div>
+        <div class="control-group">
+            <label for="zoomLevel">Zoom Camera: <span id="zoomVal">1.0</span>x</label>
+            <input type="range" id="zoomLevel" min="0.5" max="5.0" step="0.1" value="1.0">
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Variabili di stato
+        let width, height;
+        let animationId;
+        let sunMass = 1.0;
+        let simSpeed = 1.0;
+        let zoomLevel = 1.0;
+
+        // Dati dei pianeti (semplificati per l'esempio)
+        const planets = [
+            { name: 'Mercurio', color: '#a5a5a5', radius: 4, distance: 60, angle: 0, speed: 0.04, moons: [] },
+            { name: 'Venere', color: '#e3bb76', radius: 6, distance: 100, angle: Math.PI/2, speed: 0.015, moons: [] },
+            { name: 'Terra', color: '#007bff', radius: 7, distance: 150, angle: Math.PI, speed: 0.01, moons: [{ name: 'Luna', color: '#ccc', radius: 2, distance: 15, angle: 0, speed: 0.05 }] },
+            { name: 'Marte', color: '#ff4500', radius: 5, distance: 200, angle: Math.PI*1.5, speed: 0.008, moons: [] },
+            { name: 'Giove', color: '#d8ca9d', radius: 15, distance: 350, angle: 0, speed: 0.002, moons: [] },
+            { name: 'Saturno', color: '#fad5a5', radius: 12, distance: 450, angle: Math.PI/4, speed: 0.0009, moons: [] }
+        ];
+
+        // Funzione di resize per gestire anche i cambi di orientamento del mobile
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+
+        // Aggiorna i dati in base agli slider
+        function updateMetrics() {
+            // Esegui qui la logica per aggiornare la simulazione
+            // Ad esempio, ricalcola le velocità in base alla massa del sole
+        }
+
+        function drawSun() {
+            const sunRadius = 20 * zoomLevel;
+            ctx.beginPath();
+            ctx.arc(width / 2, height / 2, sunRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffcc00';
+            ctx.fill();
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#ffaa00';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawPlanets() {
+            planets.forEach(planet => {
+                // Aggiorna posizione
+                planet.angle += planet.speed * simSpeed * 0.05;
+                
+                const x = width / 2 + Math.cos(planet.angle) * planet.distance * zoomLevel;
+                const y = height / 2 + Math.sin(planet.angle) * planet.distance * zoomLevel;
+
+                // Disegna il pianeta
+                ctx.beginPath();
+                ctx.arc(x, y, planet.radius * zoomLevel, 0, Math.PI * 2);
+                ctx.fillStyle = planet.color;
+                ctx.fill();
+
+                // Disegna le lune
+                planet.moons.forEach(moon => {
+                    moon.angle += moon.speed * simSpeed * 0.05;
+                    const mx = x + Math.cos(moon.angle) * moon.distance * zoomLevel;
+                    const my = y + Math.sin(moon.angle) * moon.distance * zoomLevel;
+                    
+                    ctx.beginPath();
+                    ctx.arc(mx, my, moon.radius * zoomLevel, 0, Math.PI * 2);
+                    ctx.fillStyle = moon.color;
+                    ctx.fill();
+                });
+            });
+        }
+
+        function animate() {
+            // Svuota lo schermo
+            ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+            ctx.fillRect(0, 0, width, height);
+
+            drawSun();
+            drawPlanets();
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        // Event Listeners per i controlli
+        document.getElementById('sunMass').addEventListener('input', (e) => {
+            sunMass = parseFloat(e.target.value);
+            document.getElementById('sunMassVal').textContent = sunMass.toFixed(1);
+            // Qui potresti ricalcolare le orbite se la massa cambia la gravità
+        });
+
+        document.getElementById('simSpeed').addEventListener('input', (e) => {
+            simSpeed = parseFloat(e.target.value);
+            document.getElementById('simSpeedVal').textContent = simSpeed.toFixed(1);
+        });
+
+        document.getElementById('zoomLevel').addEventListener('input', (e) => {
+            zoomLevel = parseFloat(e.target.value);
+            document.getElementById('zoomVal').textContent = zoomLevel.toFixed(1);
+        });
+
+        // Inizializzazione
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', resizeCanvas);
+        
+        resizeCanvas();
+        animate();
+    </script>
+</body>
+</html>
